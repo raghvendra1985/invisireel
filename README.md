@@ -1,228 +1,154 @@
-# InvisiReel - AI-Powered Faceless Video Creator
+# InvisiReel
 
-Create engaging faceless videos with AI voiceovers, stock visuals, and auto-subtitles in seconds.
+InvisiReel is an open-source experiment by Raghvendra Singh: a React frontend prototype for a faceless video creator. The app includes marketing pages, Supabase authentication, and signed-in screens for creating, listing, editing, and reviewing videos.
+
+This is a UI prototype. Video generation is simulated in the browser. There is no backend renderer, payment processor, or live YouTube upload.
 
 ## Features
 
-- 🎬 **Text to Video**: Transform scripts into engaging videos
-- 🎤 **AI Voiceovers**: Professional voices using ElevenLabs
-- 🎵 **Royalty-free Music**: Background music and sound effects
-- 📝 **Auto-subtitles**: Synced captions with voice
-- 📤 **Auto-upload**: Direct upload to YouTube Shorts
-- 🎨 **Template Library**: Pre-designed templates by niche
-- 📊 **User Dashboard**: Manage and track your videos
-- 💳 **Subscription Plans**: Free, Starter, and Pro tiers
+- Marketing homepage with a sample demo video
+- Email and password sign-up, login, and logout through Supabase Auth
+- Session loading is skipped when Supabase environment variables are missing or still set to placeholders
+- Multi-step create flow for title, script, voice, style, and background music
+- Dashboard that lists a signed-in user's videos from Supabase, with delete support
+- Template gallery with search and category filters
+- Pricing page UI for Free, Starter, and Pro plans
+- Analytics page that summarizes a user's videos, with sample chart data
+- Profile page for updating Supabase user metadata and exporting local profile JSON
+- Video editor UI for trim, text overlays, music, and filters, with save support to Supabase
 
-## Tech Stack
+Client helpers for ElevenLabs, Pexels, and YouTube live in `src/lib/api.js`. The current pages do not call those helpers. Voices, templates, and music options on the create page are mock data. Generation waits a few seconds and returns a placeholder result. YouTube upload and video export show "coming soon" messages.
 
-- **Frontend**: React.js with Vite
-- **Styling**: Tailwind CSS
-- **Backend**: Supabase (Auth, Database, Storage)
-- **AI Voice**: ElevenLabs API
-- **Stock Videos**: Pexels API
-- **Icons**: Lucide React
-- **Routing**: React Router DOM
+## Tech stack
 
-## Getting Started
+- [React 19](https://react.dev/) with [Vite](https://vite.dev/)
+- [React Router](https://reactrouter.com/)
+- [Tailwind CSS](https://tailwindcss.com/)
+- [Supabase](https://supabase.com/) for auth and the `videos` table
+- [Lucide](https://lucide.dev/) icons
+- Axios (used by the unused API helpers)
+
+## Local setup
 
 ### Prerequisites
 
-- Node.js (v16 or higher)
-- npm or yarn
-- Supabase account
-- ElevenLabs API key
-- Pexels API key
+- Node.js 20.19 or later (Vite 7 requirement)
+- npm
+- A [Supabase](https://supabase.com/) project if you want auth and dashboard data
 
-### Installation
+### Install and run
 
-1. **Clone the repository**
+1. Clone the repository
+
    ```bash
-   git clone <repository-url>
+   git clone https://github.com/raghvendra1985/invisireel.git
    cd invisireel
    ```
 
-2. **Install dependencies**
+2. Install dependencies
+
    ```bash
    npm install
    ```
 
-3. **Set up environment variables**
-   Create a `.env` file in the root directory:
-   ```env
-   # Supabase Configuration
-   VITE_SUPABASE_URL=your_supabase_url_here
-   VITE_SUPABASE_ANON_KEY=your_supabase_anon_key_here
+3. Create a local environment file from the example
 
-   # ElevenLabs API
-   VITE_ELEVENLABS_API_KEY=your_elevenlabs_api_key_here
-
-   # Pexels API
-   VITE_PEXELS_API_KEY=your_pexels_api_key_here
-
-   # YouTube API (for auto-upload feature)
-   VITE_YOUTUBE_API_KEY=your_youtube_api_key_here
+   ```bash
+   cp .env.example .env
    ```
 
-4. **Set up Supabase**
-   - Create a new Supabase project
-   - Set up the following tables:
+   Fill in the values described in [`.env.example`](.env.example). Do not commit `.env`.
+
+   | Variable | Required | Purpose |
+   | --- | --- | --- |
+   | `VITE_SUPABASE_URL` | For auth and data | Supabase project URL |
+   | `VITE_SUPABASE_ANON_KEY` | For auth and data | Supabase anon public key |
+   | `VITE_ELEVENLABS_API_KEY` | No | Placeholder for the ElevenLabs helper |
+   | `VITE_PEXELS_API_KEY` | No | Placeholder for the Pexels helper |
+   | `VITE_YOUTUBE_API_KEY` | No | Placeholder for the YouTube helper |
+
+   If the Supabase values are missing or still set to the placeholders, the app skips session loading. Marketing pages still render. Signed-in pages expect a logged-in user.
+
+4. Enable email auth in Supabase and create a `videos` table if you want the dashboard and create flow to persist records. A minimal schema:
 
    ```sql
-   -- Users table (extends Supabase auth)
-   CREATE TABLE users (
-     id UUID REFERENCES auth.users(id) PRIMARY KEY,
-     name TEXT,
-     email TEXT,
-     created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
-   );
-
-   -- Videos table
-   CREATE TABLE videos (
-     id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
-     user_id UUID REFERENCES auth.users(id),
-     title TEXT NOT NULL,
-     description TEXT,
-     script TEXT NOT NULL,
-     voice_id TEXT,
-     template TEXT,
-     background_music TEXT,
-     status TEXT DEFAULT 'pending',
-     video_url TEXT,
-     thumbnail_url TEXT,
-     views INTEGER DEFAULT 0,
-     created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
-     updated_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
-   );
-
-   -- Templates table
-   CREATE TABLE templates (
-     id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
-     name TEXT NOT NULL,
-     description TEXT,
-     category TEXT,
-     thumbnail_url TEXT,
-     duration TEXT,
-     usage_count INTEGER DEFAULT 0,
-     rating DECIMAL(3,2) DEFAULT 0,
-     created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
-   );
-
-   -- Subscriptions table
-   CREATE TABLE subscriptions (
-     id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
-     user_id UUID REFERENCES auth.users(id),
-     plan_type TEXT NOT NULL,
-     status TEXT DEFAULT 'active',
-     current_period_start TIMESTAMP WITH TIME ZONE,
-     current_period_end TIMESTAMP WITH TIME ZONE,
-     created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
+   create table videos (
+     id uuid default gen_random_uuid() primary key,
+     user_id uuid references auth.users(id) on delete cascade,
+     title text not null,
+     description text,
+     script text,
+     voice_id text,
+     template text,
+     background_music text,
+     status text default 'pending',
+     video_url text,
+     thumbnail_url text,
+     views integer default 0,
+     trim_start numeric,
+     trim_end numeric,
+     text_overlays jsonb,
+     music_volume numeric,
+     filters jsonb,
+     created_at timestamptz default now(),
+     updated_at timestamptz default now()
    );
    ```
 
-5. **Run the development server**
+   Enable Row Level Security and allow users to read and write only their own rows.
+
+5. Start the development server
+
    ```bash
    npm run dev
    ```
 
-6. **Open your browser**
-   Navigate to `http://localhost:5173`
+   Open [http://localhost:5173](http://localhost:5173).
 
-## API Setup
+### Other commands
 
-### ElevenLabs
-1. Sign up at [ElevenLabs](https://elevenlabs.io)
-2. Get your API key from the dashboard
-3. Add it to your `.env` file
+```bash
+npm run lint      # ESLint
+npm run build     # Production build
+npm run preview   # Preview the production build
+```
 
-### Pexels
-1. Sign up at [Pexels](https://pexels.com/api)
-2. Get your API key
-3. Add it to your `.env` file
+More Supabase notes are in [SETUP.md](SETUP.md).
 
-### YouTube API (Optional)
-1. Go to [Google Cloud Console](https://console.cloud.google.com)
-2. Create a new project
-3. Enable YouTube Data API v3
-4. Create credentials and get your API key
-5. Add it to your `.env` file
-
-## Project Structure
+## Project structure
 
 ```
 src/
-├── components/          # Reusable UI components
+├── components/          # Shared UI
 │   ├── Navbar.jsx
 │   └── LoadingSpinner.jsx
-├── pages/              # Page components
-│   ├── Home.jsx
+├── pages/
+│   ├── Home.jsx         # Marketing homepage
 │   ├── Login.jsx
 │   ├── Register.jsx
 │   ├── Dashboard.jsx
-│   ├── CreateVideo.jsx
+│   ├── CreateVideo.jsx  # Multi-step create flow
+│   ├── VideoEditor.jsx
+│   ├── Analytics.jsx
+│   ├── Profile.jsx
 │   ├── Templates.jsx
 │   └── Pricing.jsx
-├── lib/                # Utility libraries
-│   ├── supabase.js     # Supabase configuration
-│   └── api.js          # External API services
-├── App.jsx             # Main app component
-└── index.css           # Global styles
+├── lib/
+│   ├── supabase.js      # Supabase client and plan constants
+│   └── api.js           # ElevenLabs, Pexels, and YouTube helpers
+├── App.jsx              # Routes and auth session handling
+└── main.jsx
+public/_redirects        # Netlify SPA fallback
 ```
-
-## Features Implementation
-
-### Video Generation Flow
-1. User enters script and selects options
-2. Script is sent to ElevenLabs for voice generation
-3. Stock videos are fetched from Pexels
-4. Video is composed using FFmpeg (backend)
-5. Final video is stored and made available for download
-
-### Authentication
-- Supabase Auth handles user registration and login
-- Protected routes require authentication
-- User data is stored in Supabase
-
-### Subscription Management
-- Free plan: 3 videos/month with watermark
-- Starter plan: 30 videos/month, no watermark
-- Pro plan: Unlimited videos with advanced features
 
 ## Deployment
 
-### Vercel (Recommended)
-1. Push your code to GitHub
-2. Connect your repository to Vercel
-3. Add environment variables in Vercel dashboard
-4. Deploy
-
-### Netlify
-1. Push your code to GitHub
-2. Connect your repository to Netlify
-3. Add environment variables in Netlify dashboard
-4. Deploy
+The production build is a static SPA (`npm run build`). `public/_redirects` supports Netlify client-side routing. Set the same `VITE_*` variables in the host's environment settings before building, because Vite inlines them at build time.
 
 ## Contributing
 
-1. Fork the repository
-2. Create a feature branch
-3. Make your changes
-4. Test thoroughly
-5. Submit a pull request
+Issues and pull requests are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## License
 
-This project is licensed under the MIT License.
-
-## Support
-
-For support, email support@invisireel.com or join our Discord community.
-
-## Roadmap
-
-- [ ] Batch video generation
-- [ ] Custom voice cloning
-- [ ] Advanced video editing
-- [ ] Social media scheduling
-- [ ] Analytics dashboard
-- [ ] White-label solution
-- [ ] Mobile app
+This project is licensed under the [MIT License](LICENSE). Copyright 2026 Raghvendra Singh.

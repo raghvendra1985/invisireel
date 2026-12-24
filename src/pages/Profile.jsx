@@ -1,10 +1,9 @@
-import { useState, useEffect } from 'react'
+import { useState } from 'react'
 import { User, Mail, Calendar, Crown, Settings, Key, Bell, Shield, CreditCard, Download } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 import LoadingSpinner from '../components/LoadingSpinner'
 
 const Profile = ({ user }) => {
-  const [loading, setLoading] = useState(false)
   const [saving, setSaving] = useState(false)
   const [profile, setProfile] = useState({
     full_name: user?.user_metadata?.full_name || '',
@@ -17,7 +16,7 @@ const Profile = ({ user }) => {
       marketing: false
     }
   })
-  const [subscription, setSubscription] = useState({
+  const [subscription] = useState({
     plan: 'STARTER',
     status: 'active',
     nextBilling: '2024-02-01',

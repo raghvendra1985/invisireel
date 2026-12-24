@@ -7,7 +7,15 @@ import { defineConfig, globalIgnores } from 'eslint/config'
 export default defineConfig([
   globalIgnores(['dist']),
   {
+    files: ['tailwind.config.js', 'postcss.config.js'],
+    extends: [js.configs.recommended],
+    languageOptions: {
+      globals: globals.node,
+    },
+  },
+  {
     files: ['**/*.{js,jsx}'],
+    ignores: ['tailwind.config.js', 'postcss.config.js'],
     extends: [
       js.configs.recommended,
       reactHooks.configs['recommended-latest'],
