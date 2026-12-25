@@ -1,78 +1,77 @@
 import { useState } from 'react'
-import { Link } from 'react-router-dom'
-import { Check, Star, Zap, Crown, Users, Video, Download, Upload, ChevronDown } from 'lucide-react'
-import { SUBSCRIPTION_PLANS } from '../lib/supabase'
+import { useNavigate } from 'react-router-dom'
+import { Check, Zap, Crown, Video, ChevronDown } from 'lucide-react'
+import { useSession } from '../context/useSession'
 
-// Pricing component with subscription plans
 const Pricing = () => {
   const [billingCycle, setBillingCycle] = useState('monthly')
   const [openFaqs, setOpenFaqs] = useState([])
+  const [notice, setNotice] = useState('')
+  const { startDemo } = useSession()
+  const navigate = useNavigate()
 
   const toggleFaq = (index) => {
-    setOpenFaqs(prev => 
-      prev.includes(index) 
+    setOpenFaqs(prev =>
+      prev.includes(index)
         ? prev.filter(i => i !== index)
         : [...prev, index]
     )
+  }
+
+  const handlePlanClick = () => {
+    startDemo()
+    setNotice('This pricing page is sample UI. No checkout is connected.')
+    navigate('/create')
   }
 
   const plans = [
     {
       id: 'FREE',
       name: 'Free',
-      price: 0,
-      originalPrice: 0,
-      description: 'Perfect for getting started',
+      monthlyPrice: 0,
+      yearlyPrice: 0,
+      description: 'Sample plan for the prototype layout',
       icon: Video,
       popular: false,
       features: [
         '3 videos per month',
-        '2 AI voices',
+        '2 sample voices',
         'Basic templates',
         'Watermark on videos',
         '720p quality',
         'Email support'
-      ],
-      limitations: [
-        'Limited to 3 videos',
-        'Watermark on all videos',
-        'Basic voice options'
       ]
     },
     {
       id: 'STARTER',
       name: 'Starter',
-      price: billingCycle === 'monthly' ? 499 : 4990,
-      originalPrice: billingCycle === 'monthly' ? 599 : 5990,
-      description: 'Great for content creators',
+      monthlyPrice: 499,
+      yearlyPrice: 4990,
+      description: 'Sample creator plan for layout review',
       icon: Zap,
       popular: true,
       features: [
         '30 videos per month',
-        '5 premium AI voices',
+        '5 sample voices',
         'All templates',
         'No watermark',
         'HD quality (1080p)',
         'Priority support',
         'Custom branding',
         'Video analytics'
-      ],
-      limitations: [
-        'Limited to 30 videos',
-        'No batch generation'
       ]
     },
     {
       id: 'PRO',
       name: 'Pro',
-      price: billingCycle === 'monthly' ? 999 : 9990,
-      originalPrice: billingCycle === 'monthly' ? 1199 : 11990,
-      description: 'For serious creators and businesses',
+      monthlyPrice: 999,
+      yearlyPrice: 9990,
+      description: 'Sample business plan for layout review',
       icon: Crown,
       popular: false,
       features: [
         'Unlimited videos',
-        '10 premium AI voices',
+        '10 sample voices',
         'All templates + custom',
         'No watermark',
         '4K quality',
@@ -83,50 +82,54 @@ const Pricing = () => {
         'YouTube auto-upload',
         'API access',
         'White-label option'
-      ],
-      limitations: []
+      ]
     }
   ]
 
   const faqs = [
     {
-      question: 'Can I cancel my subscription anytime?',
-      answer: 'Yes, you can cancel your subscription at any time. You\'ll continue to have access to your plan features until the end of your billing period.'
+      question: 'Is this live pricing?',
+      answer: 'No. The plans, prices, and billing toggle are sample UI for the prototype. Nothing is charged.'
+    },
+    {
+      question: 'Can I cancel a subscription?',
+      answer: 'There is no subscription to cancel. This screen only demonstrates how a pricing page could look.'
     },
     {
       question: 'Do you offer refunds?',
-      answer: 'We offer a 7-day money-back guarantee for all paid plans. If you\'re not satisfied, contact our support team for a full refund.'
+      answer: 'No payments are processed in this prototype, so refunds do not apply.'
     },
     {
-      question: 'Can I upgrade or downgrade my plan?',
-      answer: 'Yes, you can upgrade or downgrade your plan at any time. Changes will be prorated and reflected in your next billing cycle.'
-    },
-    {
-      question: 'What payment methods do you accept?',
-      answer: 'We accept all major credit cards, PayPal, and bank transfers for annual plans. All payments are processed securely.'
+      question: 'What payment methods are accepted?',
+      answer: 'None. Checkout is not connected.'
     },
     {
       question: 'Is there a limit on video length?',
-      answer: 'Free plan: 60 seconds, Starter plan: 5 minutes, Pro plan: 15 minutes. Custom lengths available for enterprise customers.'
+      answer: 'The listed limits are sample product copy. The prototype does not render videos.'
     },
     {
-      question: 'Can I use the videos commercially?',
-      answer: 'Yes, all videos created with InvisiReel can be used for commercial purposes. You own the rights to your generated content.'
+      question: 'Can I use generated videos commercially?',
+      answer: 'This prototype does not generate videos. The sample clip is public placeholder footage.'
     }
   ]
 
   return (
     <div className="min-h-screen bg-gray-900">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
-        {/* Header */}
         <div className="text-center mb-16">
-          <h1 className="text-4xl font-bold text-white mb-4">Choose Your Plan</h1>
+          <p className="text-yellow-500 text-sm font-semibold uppercase tracking-wide mb-3">Sample pricing UI</p>
+          <h1 className="text-4xl font-bold text-white mb-4">Prototype plans</h1>
           <p className="text-gray-300 text-lg max-w-2xl mx-auto">
-            Start creating amazing faceless videos with our flexible pricing plans
+            These cards show a possible pricing layout. Amounts are placeholders, and checkout is not connected.
           </p>
         </div>
 
-        {/* Billing Toggle */}
+        {notice && (
+          <div className="max-w-3xl mx-auto mb-8 bg-gray-800 border border-gray-700 rounded-lg p-4 text-sm text-gray-200 text-center">
+            {notice}
+          </div>
+        )}
+
         <div className="flex justify-center mb-12">
           <div className="bg-gray-800 rounded-lg p-1 flex">
             <button
@@ -149,65 +152,68 @@ const Pricing = () => {
             >
               Yearly
               <span className="ml-2 px-2 py-1 bg-green-500 text-white text-xs rounded-full">
-                Save 20%
+                Sample
               </span>
             </button>
           </div>
         </div>
 
-        {/* Pricing Cards */}
-        <div className="grid md:grid-cols-3 gap-8 max-w-5xl mx-auto">
-          {plans.map((plan) => (
-            <div
-              key={plan.id}
-              className={`card relative ${
-                plan.popular ? 'ring-2 ring-yellow-500' : ''
-              }`}
-            >
-              {plan.popular && (
-                <div className="absolute -top-4 left-1/2 transform -translate-x-1/2">
-                  <span className="bg-yellow-500 text-gray-900 px-4 py-1 rounded-full text-sm font-semibold">
-                    Most Popular
-                  </span>
-                </div>
-              )}
-
-              <div className="text-center mb-8">
-                <h3 className="text-2xl font-bold text-white mb-2">{plan.name}</h3>
-                <div className="mb-4">
-                  <span className="text-4xl font-bold text-white">
-                    ${billingCycle === 'yearly' ? Math.round(plan.price * 10 * 0.8) : plan.price}
-                  </span>
-                  <span className="text-gray-400">/{billingCycle === 'yearly' ? 'year' : 'month'}</span>
-                </div>
-                <p className="text-gray-300">{plan.description}</p>
-              </div>
-
-              <div className="space-y-4 mb-8">
-                {plan.features.map((feature, index) => (
-                  <div key={index} className="flex items-center">
-                    <Check className="w-5 h-5 text-yellow-500 mr-3 flex-shrink-0" />
-                    <span className="text-gray-300">{feature}</span>
-                  </div>
-                ))}
-              </div>
-
-              <button
-                className={`w-full py-3 px-6 rounded-lg font-semibold transition-colors duration-200 ${
-                  plan.popular
-                    ? 'bg-yellow-500 text-white hover:bg-yellow-600'
-                    : 'bg-gray-700 text-white hover:bg-gray-600'
+        <div className="grid md:grid-cols-3 gap-8 max-w-5xl mx-auto mb-16">
+          {plans.map((plan) => {
+            const price = billingCycle === 'yearly' ? plan.yearlyPrice : plan.monthlyPrice
+            return (
+              <div
+                key={plan.id}
+                className={`card relative ${
+                  plan.popular ? 'ring-2 ring-yellow-500' : ''
                 }`}
               >
-                {plan.id === 'FREE' ? 'Start Free' : 'Get Started'}
-              </button>
-            </div>
-          ))}
+                {plan.popular && (
+                  <div className="absolute -top-4 left-1/2 transform -translate-x-1/2">
+                    <span className="bg-yellow-500 text-gray-900 px-4 py-1 rounded-full text-sm font-semibold">
+                      Sample highlight
+                    </span>
+                  </div>
+                )}
+
+                <div className="text-center mb-8">
+                  <h3 className="text-2xl font-bold text-white mb-2">{plan.name}</h3>
+                  <div className="mb-4">
+                    <span className="text-4xl font-bold text-white">
+                      ${price.toLocaleString()}
+                    </span>
+                    <span className="text-gray-400">/{billingCycle === 'yearly' ? 'year' : 'month'}</span>
+                  </div>
+                  <p className="text-gray-300">{plan.description}</p>
+                </div>
+
+                <div className="space-y-4 mb-8">
+                  {plan.features.map((feature) => (
+                    <div key={feature} className="flex items-center">
+                      <Check className="w-5 h-5 text-yellow-500 mr-3 flex-shrink-0" />
+                      <span className="text-gray-300">{feature}</span>
+                    </div>
+                  ))}
+                </div>
+
+                <button
+                  type="button"
+                  onClick={handlePlanClick}
+                  className={`w-full py-3 px-6 rounded-lg font-semibold transition-colors duration-200 ${
+                    plan.popular
+                      ? 'bg-yellow-500 text-gray-900 hover:bg-yellow-400'
+                      : 'bg-gray-700 text-white hover:bg-gray-600'
+                  }`}
+                >
+                  Try the prototype
+                </button>
+              </div>
+            )
+          })}
         </div>
 
-        {/* Features Comparison */}
         <div className="card mb-16">
-          <h2 className="text-2xl font-bold text-white mb-8 text-center">Feature Comparison</h2>
+          <h2 className="text-2xl font-bold text-white mb-8 text-center">Sample feature comparison</h2>
           <div className="overflow-x-auto">
             <table className="w-full">
               <thead>
@@ -226,7 +232,7 @@ const Pricing = () => {
                   <td className="py-4 px-4 text-center text-gray-300">Unlimited</td>
                 </tr>
                 <tr className="border-b border-gray-700/50">
-                  <td className="py-4 px-4 text-white">AI Voices</td>
+                  <td className="py-4 px-4 text-white">Sample voices</td>
                   <td className="py-4 px-4 text-center text-gray-300">2</td>
                   <td className="py-4 px-4 text-center text-gray-300">5</td>
                   <td className="py-4 px-4 text-center text-gray-300">10</td>
@@ -266,16 +272,15 @@ const Pricing = () => {
           </div>
         </div>
 
-        {/* FAQ Section */}
         <div className="mt-20">
           <div className="text-center mb-12">
-            <h2 className="text-3xl font-bold text-white mb-4">Frequently Asked Questions</h2>
-            <p className="text-gray-300">Everything you need to know about our pricing</p>
+            <h2 className="text-3xl font-bold text-white mb-4">Prototype pricing notes</h2>
+            <p className="text-gray-300">What this screen does and does not do</p>
           </div>
 
           <div className="max-w-3xl mx-auto space-y-6">
             {faqs.map((faq, index) => (
-              <div key={index} className="card">
+              <div key={faq.question} className="card">
                 <button
                   onClick={() => toggleFaq(index)}
                   className="w-full flex items-center justify-between text-left"
@@ -295,19 +300,18 @@ const Pricing = () => {
           </div>
         </div>
 
-        {/* CTA Section */}
         <div className="text-center mt-16">
-          <h2 className="text-3xl font-bold text-white mb-4">Ready to Start Creating?</h2>
+          <h2 className="text-3xl font-bold text-white mb-4">Want to click through the product UI?</h2>
           <p className="text-gray-300 mb-8">
-            Join thousands of creators who trust InvisiReel for their video content
+            Open the create flow with sample data. No plan is purchased.
           </p>
-          <Link to="/register" className="btn-primary text-lg px-8 py-4">
-            Start Creating Now
-          </Link>
+          <button type="button" onClick={handlePlanClick} className="btn-primary text-lg px-8 py-4">
+            Try the prototype
+          </button>
         </div>
       </div>
     </div>
   )
 }
 
-export default Pricing 
+export default Pricing

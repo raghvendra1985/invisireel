@@ -1,12 +1,15 @@
 import { useState, useEffect } from 'react'
 import { Link } from 'react-router-dom'
-import { Plus, Play, Download, Trash2, Eye, Calendar, Video, Users, TrendingUp, Settings, BarChart3, User, FileText } from 'lucide-react'
+import { Plus, Play, Download, Trash2, Eye, Video, TrendingUp, Settings, BarChart3, User, FileText } from 'lucide-react'
 import { supabase, TABLES, VIDEO_STATUS } from '../lib/supabase'
+import { deleteDemoVideo, listDemoVideos } from '../lib/demoStore'
 import LoadingSpinner from '../components/LoadingSpinner'
+import AuthGate from '../components/AuthGate'
 
 const Dashboard = ({ user }) => {
   const [videos, setVideos] = useState([])
   const [loading, setLoading] = useState(true)
+  const [notice, setNotice] = useState('')
   const [stats, setStats] = useState({
     totalVideos: 0,
     completedVideos: 0,
@@ -14,54 +17,61 @@ const Dashboard = ({ user }) => {
     totalViews: 0
   })
 
-  useEffect(() => {
-    if (user) {
-      fetchVideos()
-      fetchStats()
-    }
-  }, [user])
-
-  const fetchVideos = async () => {
-    try {
-      const { data, error } = await supabase
-        .from(TABLES.VIDEOS)
-        .select('*')
-        .eq('user_id', user.id)
-        .order('created_at', { ascending: false })
-
-      if (error) throw error
-      setVideos(data || [])
-    } catch (error) {
-      console.error('Error fetching videos:', error)
-    } finally {
-      setLoading(false)
-    }
+  const applyStats = (items) => {
+    setStats({
+      totalVideos: items.length,
+      completedVideos: items.filter(v => v.status === VIDEO_STATUS.COMPLETED).length,
+      processingVideos: items.filter(v => v.status === VIDEO_STATUS.PROCESSING).length,
+      totalViews: items.reduce((sum, v) => sum + (v.views || 0), 0)
+    })
   }
 
-  const fetchStats = async () => {
-    try {
-      const { data, error } = await supabase
-        .from(TABLES.VIDEOS)
-        .select('status, views')
-        .eq('user_id', user.id)
+  useEffect(() => {
+    if (!user) {
+      setLoading(false)
+      return
+    }
 
-      if (error) throw error
-
-      const stats = {
-        totalVideos: data.length,
-        completedVideos: data.filter(v => v.status === VIDEO_STATUS.COMPLETED).length,
-        processingVideos: data.filter(v => v.status === VIDEO_STATUS.PROCESSING).length,
-        totalViews: data.reduce((sum, v) => sum + (v.views || 0), 0)
+    const loadVideos = async () => {
+      if (user.isDemo) {
+        const items = listDemoVideos()
+        setVideos(items)
+        applyStats(items)
+        setLoading(false)
+        return
       }
 
-      setStats(stats)
-    } catch (error) {
-      console.error('Error fetching stats:', error)
+      try {
+        const { data, error } = await supabase
+          .from(TABLES.VIDEOS)
+          .select('*')
+          .eq('user_id', user.id)
+          .order('created_at', { ascending: false })
+
+        if (error) throw error
+        const items = data || []
+        setVideos(items)
+        applyStats(items)
+      } catch {
+        setNotice('Could not load videos from the connected database. The rest of the prototype UI is still available.')
+      } finally {
+        setLoading(false)
+      }
     }
-  }
+
+    loadVideos()
+  }, [user])
 
   const deleteVideo = async (videoId) => {
     if (!confirm('Are you sure you want to delete this video?')) return
+
+    if (user.isDemo) {
+      deleteDemoVideo(videoId)
+      const items = listDemoVideos()
+      setVideos(items)
+      applyStats(items)
+      return
+    }
 
     try {
       const { error } = await supabase
@@ -71,10 +81,11 @@ const Dashboard = ({ user }) => {
 
       if (error) throw error
 
-      setVideos(videos.filter(v => v.id !== videoId))
-      fetchStats()
-    } catch (error) {
-      console.error('Error deleting video:', error)
+      const items = videos.filter(v => v.id !== videoId)
+      setVideos(items)
+      applyStats(items)
+    } catch {
+      setNotice('Could not delete that record.')
     }
   }
 
@@ -91,6 +102,15 @@ const Dashboard = ({ user }) => {
     }
   }
 
+  if (!user) {
+    return (
+      <AuthGate
+        title="Dashboard"
+        description="Start a local demo session to browse sample videos, statuses, and prototype actions."
+      />
+    )
+  }
+
   if (loading) {
     return (
       <div className="min-h-screen bg-gray-900 flex items-center justify-center">
@@ -102,11 +122,14 @@ const Dashboard = ({ user }) => {
   return (
     <div className="min-h-screen bg-gray-900">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        {/* Header */}
         <div className="flex justify-between items-center mb-8">
           <div>
             <h1 className="text-3xl font-bold text-white">Dashboard</h1>
-            <p className="text-gray-300">Welcome back, {user?.user_metadata?.name || 'Creator'}!</p>
+            <p className="text-gray-300">
+              {user.isDemo
+                ? 'Sample records for the interactive prototype.'
+                : `Welcome back, ${user?.user_metadata?.name || 'Creator'}!`}
+            </p>
           </div>
           <Link to="/create" className="btn-primary flex items-center">
             <Plus className="w-5 h-5 mr-2" />
@@ -114,7 +137,12 @@ const Dashboard = ({ user }) => {
           </Link>
         </div>
 
-        {/* Stats Grid */}
+        {notice && (
+          <div className="bg-gray-800 border border-gray-700 rounded-lg p-4 mb-6 text-sm text-gray-200">
+            {notice}
+          </div>
+        )}
+
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
           <div className="card">
             <div className="flex items-center">
@@ -165,7 +193,6 @@ const Dashboard = ({ user }) => {
           </div>
         </div>
 
-        {/* Quick Actions */}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
           <Link to="/analytics" className="card hover:bg-gray-700/50 transition-colors cursor-pointer">
             <div className="flex items-center">
@@ -174,7 +201,7 @@ const Dashboard = ({ user }) => {
               </div>
               <div>
                 <h3 className="text-lg font-semibold text-white">Analytics</h3>
-                <p className="text-gray-300 text-sm">View performance insights</p>
+                <p className="text-gray-300 text-sm">Sample performance layout</p>
               </div>
             </div>
           </Link>
@@ -186,7 +213,7 @@ const Dashboard = ({ user }) => {
               </div>
               <div>
                 <h3 className="text-lg font-semibold text-white">Profile</h3>
-                <p className="text-gray-300 text-sm">Manage your account</p>
+                <p className="text-gray-300 text-sm">Prototype account settings</p>
               </div>
             </div>
           </Link>
@@ -198,17 +225,16 @@ const Dashboard = ({ user }) => {
               </div>
               <div>
                 <h3 className="text-lg font-semibold text-white">Templates</h3>
-                <p className="text-gray-300 text-sm">Browse video templates</p>
+                <p className="text-gray-300 text-sm">Browse sample templates</p>
               </div>
             </div>
           </Link>
         </div>
 
-        {/* Videos Section */}
         <div className="card">
           <div className="flex justify-between items-center mb-6">
             <h2 className="text-xl font-semibold text-white">Your Videos</h2>
-            <Link to="/create" className="text-primary-500 hover:text-primary-400 text-sm font-medium">
+            <Link to="/create" className="text-yellow-500 hover:text-yellow-400 text-sm font-medium">
               Create New
             </Link>
           </div>
@@ -217,7 +243,7 @@ const Dashboard = ({ user }) => {
             <div className="text-center py-12">
               <Video className="w-16 h-16 text-gray-600 mx-auto mb-4" />
               <h3 className="text-lg font-medium text-white mb-2">No videos yet</h3>
-              <p className="text-gray-300 mb-6">Create your first video to get started</p>
+              <p className="text-gray-300 mb-6">Create a sample video to populate this prototype dashboard</p>
               <Link to="/create" className="btn-primary">
                 Create Your First Video
               </Link>
@@ -258,23 +284,32 @@ const Dashboard = ({ user }) => {
                         <div className="flex items-center justify-end space-x-2">
                           {video.status === VIDEO_STATUS.COMPLETED && (
                             <>
-                              <button className="text-primary-500 hover:text-primary-400">
+                              <Link
+                                to={`/video-editor/${video.id}`}
+                                className="text-yellow-500 hover:text-yellow-400"
+                                title="Open prototype editor"
+                              >
                                 <Play className="w-4 h-4" />
-                              </button>
-                              <Link 
+                              </Link>
+                              <Link
                                 to={`/video-editor/${video.id}`}
                                 className="text-blue-500 hover:text-blue-400"
                               >
                                 <Settings className="w-4 h-4" />
                               </Link>
-                              <button className="text-green-500 hover:text-green-400">
+                              <button
+                                className="text-green-500 hover:text-green-400"
+                                onClick={() => setNotice('Download is simulated in this prototype.')}
+                                aria-label={`Download ${video.title}`}
+                              >
                                 <Download className="w-4 h-4" />
                               </button>
                             </>
                           )}
-                          <button 
+                          <button
                             onClick={() => deleteVideo(video.id)}
                             className="text-red-500 hover:text-red-400"
+                            aria-label={`Delete ${video.title}`}
                           >
                             <Trash2 className="w-4 h-4" />
                           </button>
@@ -292,4 +327,4 @@ const Dashboard = ({ user }) => {
   )
 }
 
-export default Dashboard 
+export default Dashboard

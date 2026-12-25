@@ -1,14 +1,17 @@
 import { useState, useEffect } from 'react'
-import { useParams, useNavigate } from 'react-router-dom'
-import { Play, Pause, Volume2, VolumeX, Settings, Download, Save, RotateCcw, Scissors, Type, Music, Image } from 'lucide-react'
+import { useParams, Link } from 'react-router-dom'
+import { Play, Pause, Volume2, VolumeX, Settings, Download, Save, Scissors, Type, Music } from 'lucide-react'
 import { supabase, TABLES } from '../lib/supabase'
+import { SAMPLE_VIDEO_POSTER, SAMPLE_VIDEO_URL } from '../lib/config'
+import { getDemoVideo, updateDemoVideo } from '../lib/demoStore'
 import LoadingSpinner from '../components/LoadingSpinner'
+import AuthGate from '../components/AuthGate'
 
 const VideoEditor = ({ user }) => {
   const { videoId } = useParams()
-  const navigate = useNavigate()
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
+  const [notice, setNotice] = useState('')
   const [video, setVideo] = useState(null)
   const [isPlaying, setIsPlaying] = useState(false)
   const [currentTime, setCurrentTime] = useState(0)
@@ -16,8 +19,7 @@ const VideoEditor = ({ user }) => {
   const [volume, setVolume] = useState(1)
   const [isMuted, setIsMuted] = useState(false)
   const [activeTab, setActiveTab] = useState('trim')
-  
-  // Editor states
+
   const [trimStart, setTrimStart] = useState(0)
   const [trimEnd, setTrimEnd] = useState(100)
   const [textOverlays, setTextOverlays] = useState([])
@@ -30,29 +32,43 @@ const VideoEditor = ({ user }) => {
   })
 
   useEffect(() => {
-    if (user && videoId) {
-      fetchVideo()
-    }
-  }, [user, videoId])
-
-  const fetchVideo = async () => {
-    try {
-      const { data, error } = await supabase
-        .from(TABLES.VIDEOS)
-        .select('*')
-        .eq('id', videoId)
-        .eq('user_id', user.id)
-        .single()
-
-      if (error) throw error
-      setVideo(data)
-    } catch (error) {
-      console.error('Error fetching video:', error)
-      navigate('/dashboard')
-    } finally {
+    if (!user || !videoId) {
       setLoading(false)
+      return
     }
-  }
+
+    const loadVideo = async () => {
+      if (user.isDemo) {
+        const data = getDemoVideo(videoId)
+        if (!data) {
+          setVideo(null)
+          setLoading(false)
+          return
+        }
+        setVideo(data)
+        setLoading(false)
+        return
+      }
+
+      try {
+        const { data, error } = await supabase
+          .from(TABLES.VIDEOS)
+          .select('*')
+          .eq('id', videoId)
+          .eq('user_id', user.id)
+          .single()
+
+        if (error) throw error
+        setVideo(data)
+      } catch {
+        setVideo(null)
+      } finally {
+        setLoading(false)
+      }
+    }
+
+    loadVideo()
+  }, [user, videoId])
 
   const handleTimeUpdate = (e) => {
     setCurrentTime(e.target.currentTime)
@@ -65,6 +81,7 @@ const VideoEditor = ({ user }) => {
 
   const togglePlay = () => {
     const videoElement = document.getElementById('video-player')
+    if (!videoElement) return
     if (isPlaying) {
       videoElement.pause()
     } else {
@@ -77,10 +94,15 @@ const VideoEditor = ({ user }) => {
     const newVolume = parseFloat(e.target.value)
     setVolume(newVolume)
     setIsMuted(newVolume === 0)
+    const videoElement = document.getElementById('video-player')
+    if (videoElement) videoElement.volume = newVolume
   }
 
   const toggleMute = () => {
-    setIsMuted(!isMuted)
+    const nextMuted = !isMuted
+    setIsMuted(nextMuted)
+    const videoElement = document.getElementById('video-player')
+    if (videoElement) videoElement.muted = nextMuted
   }
 
   const addTextOverlay = () => {
@@ -97,7 +119,7 @@ const VideoEditor = ({ user }) => {
   }
 
   const updateTextOverlay = (id, field, value) => {
-    setTextOverlays(textOverlays.map(overlay => 
+    setTextOverlays(textOverlays.map(overlay =>
       overlay.id === id ? { ...overlay, [field]: value } : overlay
     ))
   }
@@ -108,33 +130,49 @@ const VideoEditor = ({ user }) => {
 
   const handleSave = async () => {
     setSaving(true)
+    setNotice('')
     try {
+      const patch = {
+        trim_start: trimStart,
+        trim_end: trimEnd,
+        text_overlays: textOverlays,
+        background_music: selectedMusic,
+        music_volume: musicVolume,
+        filters,
+        updated_at: new Date().toISOString()
+      }
+
+      if (user.isDemo) {
+        updateDemoVideo(videoId, patch)
+        setNotice('Prototype edits saved in this browser. No video file was changed.')
+        return
+      }
+
       const { error } = await supabase
         .from(TABLES.VIDEOS)
-        .update({
-          trim_start: trimStart,
-          trim_end: trimEnd,
-          text_overlays: textOverlays,
-          background_music: selectedMusic,
-          music_volume: musicVolume,
-          filters: filters,
-          updated_at: new Date().toISOString()
-        })
+        .update(patch)
         .eq('id', videoId)
 
       if (error) throw error
-      alert('Changes saved successfully!')
-    } catch (error) {
-      console.error('Error saving video:', error)
-      alert('Error saving changes. Please try again.')
+      setNotice('Changes saved.')
+    } catch {
+      setNotice('Could not save these prototype edits.')
     } finally {
       setSaving(false)
     }
   }
 
   const handleExport = () => {
-    // Mock export functionality
-    alert('Video export feature coming soon!')
+    setNotice('Export is simulated. This prototype does not render a new video file.')
+  }
+
+  if (!user) {
+    return (
+      <AuthGate
+        title="Video editor"
+        description="Start a local demo session to open the prototype editor with sample footage."
+      />
+    )
   }
 
   if (loading) {
@@ -150,7 +188,8 @@ const VideoEditor = ({ user }) => {
       <div className="min-h-screen bg-gray-900 flex items-center justify-center">
         <div className="text-center">
           <h2 className="text-xl font-semibold text-white mb-2">Video not found</h2>
-          <p className="text-gray-300">The video you're looking for doesn't exist.</p>
+          <p className="text-gray-300 mb-6">The video you're looking for doesn't exist in this prototype session.</p>
+          <Link to="/dashboard" className="btn-primary inline-flex">Back to dashboard</Link>
         </div>
       </div>
     )
@@ -159,11 +198,10 @@ const VideoEditor = ({ user }) => {
   return (
     <div className="min-h-screen bg-gray-900">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        {/* Header */}
         <div className="flex justify-between items-center mb-8">
           <div>
             <h1 className="text-3xl font-bold text-white">Video Editor</h1>
-            <p className="text-gray-300">Edit and customize your video</p>
+            <p className="text-gray-300">Prototype editor controls over sample footage. Export is simulated.</p>
           </div>
           <div className="flex items-center space-x-4">
             <button
@@ -184,8 +222,13 @@ const VideoEditor = ({ user }) => {
           </div>
         </div>
 
+        {notice && (
+          <div className="bg-gray-800 border border-gray-700 rounded-lg p-4 mb-6 text-sm text-gray-200">
+            {notice}
+          </div>
+        )}
+
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-          {/* Video Preview */}
           <div className="lg:col-span-2">
             <div className="card">
               <div className="relative">
@@ -196,12 +239,15 @@ const VideoEditor = ({ user }) => {
                   onLoadedMetadata={handleLoadedMetadata}
                   onPlay={() => setIsPlaying(true)}
                   onPause={() => setIsPlaying(false)}
+                  poster={SAMPLE_VIDEO_POSTER}
+                  style={{
+                    filter: `brightness(${filters.brightness}%) contrast(${filters.contrast}%) saturate(${filters.saturation}%)`
+                  }}
                 >
-                  <source src={video.url || 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/BigBuckBunny.mp4'} type="video/mp4" />
+                  <source src={video.video_url || SAMPLE_VIDEO_URL} type="video/mp4" />
                   Your browser does not support the video tag.
                 </video>
-                
-                {/* Text Overlays */}
+
                 {textOverlays.map(overlay => (
                   <div
                     key={overlay.id}
@@ -218,17 +264,16 @@ const VideoEditor = ({ user }) => {
                 ))}
               </div>
 
-              {/* Video Controls */}
               <div className="mt-4 space-y-4">
-                {/* Progress Bar */}
                 <div className="relative">
                   <input
                     type="range"
                     min="0"
-                    max={duration}
+                    max={duration || 0}
                     value={currentTime}
                     onChange={(e) => {
                       const videoElement = document.getElementById('video-player')
+                      if (!videoElement) return
                       videoElement.currentTime = e.target.value
                       setCurrentTime(e.target.value)
                     }}
@@ -240,7 +285,6 @@ const VideoEditor = ({ user }) => {
                   </div>
                 </div>
 
-                {/* Control Buttons */}
                 <div className="flex items-center justify-between">
                   <div className="flex items-center space-x-4">
                     <button
@@ -249,7 +293,7 @@ const VideoEditor = ({ user }) => {
                     >
                       {isPlaying ? <Pause className="w-5 h-5 text-white" /> : <Play className="w-5 h-5 text-white" />}
                     </button>
-                    
+
                     <div className="flex items-center space-x-2">
                       <button onClick={toggleMute}>
                         {isMuted ? <VolumeX className="w-5 h-5 text-gray-400" /> : <Volume2 className="w-5 h-5 text-gray-400" />}
@@ -274,9 +318,7 @@ const VideoEditor = ({ user }) => {
             </div>
           </div>
 
-          {/* Editor Panel */}
           <div className="space-y-6">
-            {/* Tab Navigation */}
             <div className="card">
               <div className="flex space-x-1">
                 {[
@@ -301,11 +343,11 @@ const VideoEditor = ({ user }) => {
               </div>
             </div>
 
-            {/* Tab Content */}
             <div className="card">
               {activeTab === 'trim' && (
                 <div className="space-y-4">
                   <h3 className="text-lg font-semibold text-white">Trim Video</h3>
+                  <p className="text-sm text-gray-400">These fields update the prototype UI only.</p>
                   <div>
                     <label className="block text-sm font-medium text-white mb-2">Start Time (seconds)</label>
                     <input
@@ -342,7 +384,7 @@ const VideoEditor = ({ user }) => {
                       Add Text
                     </button>
                   </div>
-                  
+
                   {textOverlays.map(overlay => (
                     <div key={overlay.id} className="p-3 bg-gray-700 rounded-lg">
                       <div className="flex justify-between items-center mb-2">
@@ -364,7 +406,7 @@ const VideoEditor = ({ user }) => {
                         <input
                           type="number"
                           value={overlay.fontSize}
-                          onChange={(e) => updateTextOverlay(overlay.id, 'fontSize', parseInt(e.target.value))}
+                          onChange={(e) => updateTextOverlay(overlay.id, 'fontSize', parseInt(e.target.value, 10))}
                           className="input-field"
                           placeholder="Font size"
                         />
@@ -383,6 +425,7 @@ const VideoEditor = ({ user }) => {
               {activeTab === 'music' && (
                 <div className="space-y-4">
                   <h3 className="text-lg font-semibold text-white">Background Music</h3>
+                  <p className="text-sm text-gray-400">Music selection is visual only in this prototype.</p>
                   <div>
                     <label className="block text-sm font-medium text-white mb-2">Select Music</label>
                     <select
@@ -424,7 +467,7 @@ const VideoEditor = ({ user }) => {
                       min="0"
                       max="200"
                       value={filters.brightness}
-                      onChange={(e) => setFilters({...filters, brightness: parseInt(e.target.value)})}
+                      onChange={(e) => setFilters({...filters, brightness: parseInt(e.target.value, 10)})}
                       className="w-full h-2 bg-gray-700 rounded-lg appearance-none cursor-pointer slider"
                     />
                   </div>
@@ -435,7 +478,7 @@ const VideoEditor = ({ user }) => {
                       min="0"
                       max="200"
                       value={filters.contrast}
-                      onChange={(e) => setFilters({...filters, contrast: parseInt(e.target.value)})}
+                      onChange={(e) => setFilters({...filters, contrast: parseInt(e.target.value, 10)})}
                       className="w-full h-2 bg-gray-700 rounded-lg appearance-none cursor-pointer slider"
                     />
                   </div>
@@ -446,7 +489,7 @@ const VideoEditor = ({ user }) => {
                       min="0"
                       max="200"
                       value={filters.saturation}
-                      onChange={(e) => setFilters({...filters, saturation: parseInt(e.target.value)})}
+                      onChange={(e) => setFilters({...filters, saturation: parseInt(e.target.value, 10)})}
                       className="w-full h-2 bg-gray-700 rounded-lg appearance-none cursor-pointer slider"
                     />
                   </div>
@@ -460,4 +503,4 @@ const VideoEditor = ({ user }) => {
   )
 }
 
-export default VideoEditor 
+export default VideoEditor
