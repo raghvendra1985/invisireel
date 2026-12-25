@@ -2,22 +2,22 @@
 
 InvisiReel is an open-source experiment by Raghvendra Singh: a React frontend prototype for a faceless video creator. The app includes marketing pages, Supabase authentication, and signed-in screens for creating, listing, editing, and reviewing videos.
 
-This is a UI prototype. Video generation is simulated in the browser. There is no backend renderer, payment processor, or live YouTube upload.
+This is an interactive UI prototype. Video generation is simulated in the browser. There is no backend renderer, payment processor, or live YouTube upload. The public demo labels those limits in the interface so visitors can tell real screens from simulated results.
 
 ## Features
 
-- Marketing homepage with a sample demo video
-- Email and password sign-up, login, and logout through Supabase Auth
-- Session loading is skipped when Supabase environment variables are missing or still set to placeholders
+- Marketing homepage with a local sample clip and prototype framing
+- Local demo session with sample dashboard data when Supabase is not configured
+- Email and password sign-up, login, and logout through Supabase Auth when those environment variables are set
 - Multi-step create flow for title, script, voice, style, and background music
-- Dashboard that lists a signed-in user's videos from Supabase, with delete support
+- Dashboard that lists demo videos from local storage, or a signed-in user's videos from Supabase
 - Template gallery with search and category filters
-- Pricing page UI for Free, Starter, and Pro plans
-- Analytics page that summarizes a user's videos, with sample chart data
-- Profile page for updating Supabase user metadata and exporting local profile JSON
-- Video editor UI for trim, text overlays, music, and filters, with save support to Supabase
+- Sample pricing page UI for Free, Starter, and Pro plans, with no checkout
+- Analytics page with sample chart data
+- Profile page for prototype settings, plus Supabase user metadata when auth is connected
+- Video editor UI for trim, text overlays, music, and filters
 
-Client helpers for ElevenLabs, Pexels, and YouTube live in `src/lib/api.js`. The current pages do not call those helpers. Voices, templates, and music options on the create page are mock data. Generation waits a few seconds and returns a placeholder result. YouTube upload and video export show "coming soon" messages.
+Client helpers for ElevenLabs, Pexels, and YouTube live in `src/lib/api.js`. The current pages do not call those helpers. Voices, templates, and music options on the create page are mock data. Generation waits a few seconds and shows public sample footage. Download, YouTube upload, and video export show prototype notices.
 
 ## Tech stack
 
@@ -67,7 +67,7 @@ Client helpers for ElevenLabs, Pexels, and YouTube live in `src/lib/api.js`. The
    | `VITE_PEXELS_API_KEY` | No | Placeholder for the Pexels helper |
    | `VITE_YOUTUBE_API_KEY` | No | Placeholder for the YouTube helper |
 
-   If the Supabase values are missing or still set to the placeholders, the app skips session loading. Marketing pages still render. Signed-in pages expect a logged-in user.
+   If the Supabase values are missing or still set to the placeholders, the app runs as a public prototype. Visitors can start a local demo session and click through the create flow, dashboard, analytics, profile, and editor with sample data.
 
 4. Enable email auth in Supabase and create a `videos` table if you want the dashboard and create flow to persist records. A minimal schema:
 
@@ -121,6 +121,9 @@ More Supabase notes are in [SETUP.md](SETUP.md).
 src/
 ├── components/          # Shared UI
 │   ├── Navbar.jsx
+│   ├── Footer.jsx
+│   ├── PrototypeBanner.jsx
+│   ├── AuthGate.jsx
 │   └── LoadingSpinner.jsx
 ├── pages/
 │   ├── Home.jsx         # Marketing homepage
@@ -135,8 +138,12 @@ src/
 │   └── Pricing.jsx
 ├── lib/
 │   ├── supabase.js      # Supabase client and plan constants
+│   ├── config.js        # Prototype config and sample media URLs
+│   ├── demoStore.js     # Local demo session and sample videos
 │   └── api.js           # ElevenLabs, Pexels, and YouTube helpers
-├── App.jsx              # Routes and auth session handling
+├── context/
+│   └── SessionContext.jsx
+├── App.jsx              # Routes and prototype chrome
 └── main.jsx
 public/_redirects        # Netlify SPA fallback
 ```
@@ -144,6 +151,8 @@ public/_redirects        # Netlify SPA fallback
 ## Deployment
 
 The production build is a static SPA (`npm run build`). `public/_redirects` supports Netlify client-side routing. Set the same `VITE_*` variables in the host's environment settings before building, because Vite inlines them at build time.
+
+A public demo can ship without Supabase. In that case the UI stays framed as a prototype and uses the local demo session.
 
 ## Contributing
 

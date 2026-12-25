@@ -1,54 +1,36 @@
 import { useState, useEffect } from 'react'
 import { Play, Download, Upload, Loader2, ArrowRight, ArrowLeft, Info } from 'lucide-react'
 import { supabase, TABLES, VIDEO_STATUS } from '../lib/supabase'
-import LoadingSpinner from '../components/LoadingSpinner'
+import { SAMPLE_VIDEO_POSTER, SAMPLE_VIDEO_URL } from '../lib/config'
+import { saveDemoVideo } from '../lib/demoStore'
+import AuthGate from '../components/AuthGate'
+import Notice from '../components/Notice'
 
 const CreateVideo = ({ user }) => {
   const [step, setStep] = useState(1)
   const [generating, setGenerating] = useState(false)
-  
-  // Form data
+  const [notice, setNotice] = useState('')
+
   const [script, setScript] = useState('')
   const [title, setTitle] = useState('')
   const [selectedVoice, setSelectedVoice] = useState('')
+  const [selectedCategory, setSelectedCategory] = useState('')
   const [selectedTemplate, setSelectedTemplate] = useState('')
   const [backgroundMusic, setBackgroundMusic] = useState('')
-  
-  // Available options
+
   const [voices, setVoices] = useState([])
   const [templates, setTemplates] = useState([])
-  
-  // Generated video
   const [generatedVideo, setGeneratedVideo] = useState(null)
 
   useEffect(() => {
-    // For demo purposes, allow the page to work without authentication
-    // In production, you would want to require authentication
-    if (!user) {
-      console.log('No user found, running in demo mode')
-    }
-    
-    fetchVoices()
-    fetchTemplates()
-  }, [user])
+    const mockVoices = [
+      { voice_id: 'voice1', name: 'Sarah', description: 'Clear and professional female voice', language: 'English', accent: 'American', labels: { accent: 'American' } },
+      { voice_id: 'voice2', name: 'Mike', description: 'Deep and authoritative male voice', language: 'English', accent: 'British', labels: { accent: 'British' } },
+      { voice_id: 'voice3', name: 'Emma', description: 'Friendly and approachable female voice', language: 'English', accent: 'Australian', labels: { accent: 'Australian' } },
+      { voice_id: 'voice4', name: 'David', description: 'Warm and engaging male voice', language: 'English', accent: 'Canadian', labels: { accent: 'Canadian' } }
+    ]
+    setVoices(mockVoices)
 
-  const fetchVoices = async () => {
-    try {
-      // Mock voices for now since we don't have ElevenLabs API configured
-      const mockVoices = [
-        { voice_id: 'voice1', name: 'Sarah', description: 'Clear and professional female voice', language: 'English', accent: 'American', labels: { accent: 'American' } },
-        { voice_id: 'voice2', name: 'Mike', description: 'Deep and authoritative male voice', language: 'English', accent: 'British', labels: { accent: 'British' } },
-        { voice_id: 'voice3', name: 'Emma', description: 'Friendly and approachable female voice', language: 'English', accent: 'Australian', labels: { accent: 'Australian' } },
-        { voice_id: 'voice4', name: 'David', description: 'Warm and engaging male voice', language: 'English', accent: 'Canadian', labels: { accent: 'Canadian' } }
-      ]
-      setVoices(mockVoices)
-    } catch (error) {
-      console.error('Error fetching voices:', error)
-    }
-  }
-
-  const fetchTemplates = async () => {
-    // Mock templates for now
     const mockTemplates = [
       { id: 'motivation', name: 'Motivation', description: 'Perfect for motivational content', category: 'Lifestyle' },
       { id: 'education', name: 'Education', description: 'Great for educational videos', category: 'Education' },
@@ -58,100 +40,106 @@ const CreateVideo = ({ user }) => {
       { id: 'finance', name: 'Finance', description: 'Financial advice and tips', category: 'Finance' }
     ]
     setTemplates(mockTemplates)
-  }
+  }, [])
 
   const handleGenerate = async () => {
     if (!script.trim() || !selectedVoice || !selectedTemplate) {
-      alert('Please fill in all required fields')
+      setNotice('Please fill in the script, voice, and style before generating.')
       return
     }
 
     setGenerating(true)
+    setNotice('')
+
+    const videoRecord = {
+      id: `demo-video-${Date.now()}`,
+      user_id: user.id,
+      title: title || 'Untitled Video',
+      description: `${script.substring(0, 100)}${script.length > 100 ? '...' : ''}`,
+      script,
+      voice_id: selectedVoice,
+      template: selectedTemplate,
+      background_music: backgroundMusic,
+      status: VIDEO_STATUS.COMPLETED,
+      video_url: SAMPLE_VIDEO_URL,
+      thumbnail_url: '',
+      views: 0,
+      created_at: new Date().toISOString(),
+      updated_at: new Date().toISOString(),
+    }
 
     try {
-      // For demo purposes, skip database operations if no user
-      if (user) {
-        // Create video record in database
+      if (user.isDemo) {
+        saveDemoVideo(videoRecord)
+      } else {
         const { error } = await supabase
           .from(TABLES.VIDEOS)
           .insert({
             user_id: user.id,
-            title: title || 'Untitled Video',
-            description: script.substring(0, 100) + '...',
-            script: script,
-            voice_id: selectedVoice,
-            template: selectedTemplate,
-            background_music: backgroundMusic,
+            title: videoRecord.title,
+            description: videoRecord.description,
+            script: videoRecord.script,
+            voice_id: videoRecord.voice_id,
+            template: videoRecord.template,
+            background_music: videoRecord.background_music,
             status: VIDEO_STATUS.PROCESSING
           })
-          .select()
-          .single()
 
         if (error) throw error
       }
 
-      // Simulate video generation process
-      setTimeout(() => {
-        setGeneratedVideo({
-          id: 'demo-video-1',
-          title: title || 'Untitled Video',
-          url: 'https://example.com/sample-video.mp4', // Mock URL
-          thumbnail: 'https://via.placeholder.com/400x225/1f2937/ffffff?text=Generated+Video'
-        })
+      window.setTimeout(() => {
+        setGeneratedVideo(videoRecord)
         setGenerating(false)
         setStep(4)
-      }, 5000) // Simulate 5 second generation time
-
-    } catch (error) {
-      console.error('Error generating video:', error)
+      }, 2500)
+    } catch {
       setGenerating(false)
+      setNotice('The prototype could not save this sample record. You can still review the simulated result.')
+      window.setTimeout(() => {
+        setGeneratedVideo(videoRecord)
+        setStep(4)
+      }, 2500)
     }
   }
 
   const handleDownload = () => {
-    // Mock download functionality
-    const link = document.createElement('a')
-    link.href = generatedVideo.url
-    link.download = `${generatedVideo.title}.mp4`
-    document.body.appendChild(link)
-    link.click()
-    document.body.removeChild(link)
+    setNotice('Download is simulated in this prototype. The preview uses a local sample clip, not a rendered file.')
   }
 
   const handleUploadToYouTube = () => {
-    // Mock YouTube upload
-    alert('YouTube upload feature coming soon!')
+    setNotice('YouTube upload is not available. This prototype only demonstrates the button and review screen.')
   }
 
   if (!user) {
-    return <LoadingSpinner />
+    return (
+      <AuthGate
+        title="Create flow"
+        description="Start a local demo session to walk through the simulated video generator with sample voices and templates."
+      />
+    )
   }
 
   return (
     <div className="min-h-screen bg-gray-900">
       <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        {/* Demo Banner */}
-        {!user && (
-          <div className="bg-yellow-500/10 border border-yellow-500/20 rounded-lg p-4 mb-6">
-            <div className="flex items-center">
-              <Info className="w-5 h-5 text-yellow-500 mr-3" />
-              <div>
-                <h4 className="font-medium text-white mb-1">Demo Mode</h4>
-                <p className="text-sm text-gray-300">
-                  You're currently in demo mode. Sign up to save your videos and access all features.
-                </p>
-              </div>
+        <div className="bg-yellow-500/10 border border-yellow-500/20 rounded-lg p-4 mb-6">
+          <div className="flex items-center">
+            <Info className="w-5 h-5 text-yellow-500 mr-3" />
+            <div>
+              <h4 className="font-medium text-white mb-1">Simulated generation</h4>
+              <p className="text-sm text-gray-300">
+                Voices, templates, and the generate step are mock UI. After a short wait, the prototype shows sample footage.
+              </p>
             </div>
           </div>
-        )}
-
-        {/* Header */}
-        <div className="text-center mb-8">
-          <h1 className="text-3xl font-bold text-white mb-2">Create Your Video</h1>
-          <p className="text-gray-300">Transform your script into a stunning faceless video</p>
         </div>
 
-        {/* Progress Steps */}
+        <div className="text-center mb-8">
+          <h1 className="text-3xl font-bold text-white mb-2">Create a sample video</h1>
+          <p className="text-gray-300">This form is interactive. The output is a prototype preview.</p>
+        </div>
+
         <div className="mb-8">
           <div className="flex items-center justify-between">
             {[1, 2, 3, 4].map((stepNumber) => (
@@ -164,11 +152,13 @@ const CreateVideo = ({ user }) => {
                   >
                     {stepNumber}
                   </div>
-                  <span className="ml-2 text-sm font-medium text-white">{stepNumber}</span>
+                  <span className="ml-2 text-sm font-medium text-white hidden sm:inline">
+                    {['Script', 'Voice', 'Style', 'Review'][stepNumber - 1]}
+                  </span>
                 </div>
                 {stepNumber < 4 && (
                   <div
-                    className={`w-12 h-0.5 mx-4 ${
+                    className={`w-8 sm:w-12 h-0.5 mx-2 sm:mx-4 ${
                       step > stepNumber ? 'bg-yellow-500' : 'bg-gray-700'
                     }`}
                   />
@@ -178,7 +168,6 @@ const CreateVideo = ({ user }) => {
           </div>
         </div>
 
-        {/* Step Content */}
         <div className="bg-gray-800 rounded-lg p-6">
           {step === 1 && (
             <div className="space-y-6">
@@ -222,8 +211,8 @@ const CreateVideo = ({ user }) => {
                   Video Category
                 </label>
                 <select
-                  value={selectedTemplate}
-                  onChange={(e) => setSelectedTemplate(e.target.value)}
+                  value={selectedCategory}
+                  onChange={(e) => setSelectedCategory(e.target.value)}
                   className="w-full px-3 py-2 bg-gray-700 border border-gray-600 rounded-md text-white focus:outline-none focus:ring-2 focus:ring-yellow-500 focus:border-transparent"
                 >
                   <option value="">Select a category</option>
@@ -237,8 +226,11 @@ const CreateVideo = ({ user }) => {
 
               <div className="flex justify-end">
                 <button
-                  onClick={() => setStep(2)}
-                  disabled={script.length < 50 || !selectedTemplate}
+                  onClick={() => {
+                    setNotice('')
+                    setStep(2)
+                  }}
+                  disabled={script.length < 50 || !selectedCategory}
                   className="px-6 py-2 bg-yellow-500 text-gray-900 font-semibold rounded-md hover:bg-yellow-400 disabled:opacity-50 disabled:cursor-not-allowed flex items-center"
                 >
                   Next: Choose Voice
@@ -252,8 +244,13 @@ const CreateVideo = ({ user }) => {
             <div className="space-y-6">
               <div>
                 <label className="block text-sm font-medium text-white mb-4">
-                  Select AI Voice
+                  Select a sample voice
                 </label>
+                {notice && (
+                  <div className="mb-4">
+                    <Notice message={notice} onDismiss={() => setNotice('')} />
+                  </div>
+                )}
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   {voices.map((voice) => (
                     <div
@@ -274,7 +271,15 @@ const CreateVideo = ({ user }) => {
                         <span className="text-xs text-gray-400">
                           {voice.language} • {voice.accent}
                         </span>
-                        <button className="text-yellow-500 hover:text-yellow-400">
+                        <button
+                          type="button"
+                          className="text-yellow-500 hover:text-yellow-400"
+                          aria-label={`Preview ${voice.name} voice`}
+                          onClick={(event) => {
+                            event.stopPropagation()
+                            setNotice('Voice preview is simulated. No audio is generated in this prototype.')
+                          }}
+                        >
                           <Play className="w-4 h-4" />
                         </button>
                       </div>
@@ -284,12 +289,15 @@ const CreateVideo = ({ user }) => {
               </div>
 
               <div className="flex justify-between">
-                <button onClick={() => setStep(1)} className="px-6 py-2 bg-gray-600 text-white font-semibold rounded-md hover:bg-gray-500 flex items-center">
+                <button onClick={() => { setNotice(''); setStep(1) }} className="px-6 py-2 bg-gray-600 text-white font-semibold rounded-md hover:bg-gray-500 flex items-center">
                   <ArrowLeft className="w-4 h-4 mr-2" />
                   Back
                 </button>
                 <button
-                  onClick={() => setStep(3)}
+                  onClick={() => {
+                    setNotice('')
+                    setStep(3)
+                  }}
                   disabled={!selectedVoice}
                   className="px-6 py-2 bg-yellow-500 text-gray-900 font-semibold rounded-md hover:bg-yellow-400 disabled:opacity-50 disabled:cursor-not-allowed flex items-center"
                 >
@@ -344,8 +352,10 @@ const CreateVideo = ({ user }) => {
                 </select>
               </div>
 
+              {notice && <Notice message={notice} onDismiss={() => setNotice('')} />}
+
               <div className="flex justify-between">
-                <button onClick={() => setStep(2)} className="px-6 py-2 bg-gray-600 text-white font-semibold rounded-md hover:bg-gray-500 flex items-center">
+                <button onClick={() => { setNotice(''); setStep(2) }} className="px-6 py-2 bg-gray-600 text-white font-semibold rounded-md hover:bg-gray-500 flex items-center">
                   <ArrowLeft className="w-4 h-4 mr-2" />
                   Back
                 </button>
@@ -357,11 +367,11 @@ const CreateVideo = ({ user }) => {
                   {generating ? (
                     <>
                       <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-                      Generating Video...
+                      Simulating generation...
                     </>
                   ) : (
                     <>
-                      Generate Video
+                      Simulate generation
                       <ArrowRight className="w-4 h-4 ml-2" />
                     </>
                   )}
@@ -373,15 +383,21 @@ const CreateVideo = ({ user }) => {
           {step === 4 && generatedVideo && (
             <div className="space-y-6">
               <div>
-                <h3 className="text-lg font-semibold text-white mb-4">Review Your Video</h3>
+                <h3 className="text-lg font-semibold text-white mb-4">Review the prototype result</h3>
+                <div className="aspect-video bg-gray-900 rounded-lg overflow-hidden mb-4">
+                  <video className="w-full h-full object-cover" controls poster={SAMPLE_VIDEO_POSTER}>
+                    <source src={SAMPLE_VIDEO_URL} type="video/mp4" />
+                    Your browser does not support the video tag.
+                  </video>
+                </div>
                 <div className="space-y-4">
                   <div className="flex justify-between items-center p-3 bg-gray-700 rounded-lg">
                     <span className="text-gray-300">Title:</span>
-                    <span className="text-white font-medium">{title}</span>
+                    <span className="text-white font-medium">{generatedVideo.title}</span>
                   </div>
                   <div className="flex justify-between items-center p-3 bg-gray-700 rounded-lg">
                     <span className="text-gray-300">Category:</span>
-                    <span className="text-white font-medium capitalize">{selectedTemplate}</span>
+                    <span className="text-white font-medium capitalize">{selectedCategory}</span>
                   </div>
                   <div className="flex justify-between items-center p-3 bg-gray-700 rounded-lg">
                     <span className="text-gray-300">Voice:</span>
@@ -408,13 +424,15 @@ const CreateVideo = ({ user }) => {
                 <div className="flex items-start">
                   <Info className="w-5 h-5 text-yellow-500 mt-0.5 mr-3 flex-shrink-0" />
                   <div>
-                    <h4 className="font-medium text-white mb-1">Estimated Processing Time</h4>
+                    <h4 className="font-medium text-white mb-1">Sample clip, not a render</h4>
                     <p className="text-sm text-gray-300">
-                      Your video will be ready in approximately 2-3 minutes. You'll receive a notification when it's complete.
+                      The player shows a local sample clip so you can review the screen. No voiceover or edit was produced from your script.
                     </p>
                   </div>
                 </div>
               </div>
+
+              {notice && <Notice message={notice} onDismiss={() => setNotice('')} />}
 
               <div className="flex flex-col sm:flex-row gap-4">
                 <button
@@ -440,9 +458,11 @@ const CreateVideo = ({ user }) => {
                     setScript('')
                     setTitle('')
                     setSelectedVoice('')
+                    setSelectedCategory('')
                     setSelectedTemplate('')
                     setBackgroundMusic('')
                     setGeneratedVideo(null)
+                    setNotice('')
                   }}
                   className="text-yellow-500 hover:text-yellow-400 font-medium"
                 >
@@ -457,4 +477,4 @@ const CreateVideo = ({ user }) => {
   )
 }
 
-export default CreateVideo 
+export default CreateVideo

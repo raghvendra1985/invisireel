@@ -6,16 +6,14 @@ const Templates = () => {
   const [selectedCategory, setSelectedCategory] = useState('all')
   const [searchQuery, setSearchQuery] = useState('')
   const [imageErrors, setImageErrors] = useState({})
+  const [previewName, setPreviewName] = useState('')
 
   const handleImageError = (templateId) => {
     setImageErrors(prev => ({ ...prev, [templateId]: true }))
   }
 
-  const handlePlayClick = (templateId) => {
-    // For now, just log the template ID. In a real app, this would open a video preview
-    console.log('Playing template:', templateId)
-    // You could also navigate to a preview page or open a modal
-    // navigate(`/preview/${templateId}`)
+  const handlePlayClick = (templateName) => {
+    setPreviewName(templateName)
   }
 
   const categories = [
@@ -145,7 +143,7 @@ const Templates = () => {
       name: 'Movie Reviews',
       description: 'Engaging template for movie and entertainment reviews',
       category: 'entertainment',
-      thumbnail: 'https://images.unsplash.com/photo-1489599835382-957593cb2371?w=300&h=200&fit=crop&crop=center',
+      thumbnail: 'https://images.unsplash.com/photo-1485846234645-a62644f84728?w=300&h=200&fit=crop&crop=center',
       duration: '60-90s',
       usage: 650,
       rating: 4.8,
@@ -166,10 +164,15 @@ const Templates = () => {
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
         {/* Header */}
         <div className="text-center mb-12">
-          <h1 className="text-4xl font-bold text-white mb-4">Video Templates</h1>
+          <h1 className="text-4xl font-bold text-white mb-4">Sample templates</h1>
           <p className="text-gray-300 text-lg max-w-2xl mx-auto">
-            Choose from our collection of professionally designed templates to create stunning faceless videos
+            These cards are prototype gallery items. Preview and usage counts are sample UI, not live catalog data.
           </p>
+          {previewName && (
+            <p className="mt-4 text-sm text-yellow-400">
+              Preview for “{previewName}” is simulated. Open the create flow to continue the prototype.
+            </p>
+          )}
         </div>
 
         {/* Search and Filter */}
@@ -228,8 +231,9 @@ const Templates = () => {
                   />
                 )}
                 <button 
-                  className="absolute inset-0 flex items-center justify-center bg-black/50 opacity-0 hover:opacity-100 transition-opacity rounded-lg"
-                  onClick={() => handlePlayClick(template.id)}
+                  className="absolute inset-0 flex items-center justify-center bg-black/40 hover:bg-black/55 transition-colors rounded-lg"
+                  onClick={() => handlePlayClick(template.name)}
+                  aria-label={`Preview ${template.name}`}
                 >
                   <Play className="w-12 h-12 text-white" />
                 </button>
