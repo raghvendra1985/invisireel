@@ -6,7 +6,6 @@ import { SUBSCRIPTION_PLANS } from '../lib/supabase'
 // Pricing component with subscription plans
 const Pricing = () => {
   const [billingCycle, setBillingCycle] = useState('monthly')
-  const [selectedPlan, setSelectedPlan] = useState('STARTER')
   const [openFaqs, setOpenFaqs] = useState([])
 
   const toggleFaq = (index) => {

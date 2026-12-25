@@ -1,14 +1,10 @@
 import { useState, useEffect } from 'react'
-import { useNavigate } from 'react-router-dom'
-import { Play, Download, Upload, Settings, Mic, Music, Video, Loader2, CheckCircle, ArrowRight, ArrowLeft, Info } from 'lucide-react'
+import { Play, Download, Upload, Loader2, ArrowRight, ArrowLeft, Info } from 'lucide-react'
 import { supabase, TABLES, VIDEO_STATUS } from '../lib/supabase'
-import { elevenLabsAPI, pexelsAPI } from '../lib/api'
 import LoadingSpinner from '../components/LoadingSpinner'
 
 const CreateVideo = ({ user }) => {
-  const navigate = useNavigate()
   const [step, setStep] = useState(1)
-  const [loading, setLoading] = useState(false)
   const [generating, setGenerating] = useState(false)
   
   // Form data
@@ -21,11 +17,9 @@ const CreateVideo = ({ user }) => {
   // Available options
   const [voices, setVoices] = useState([])
   const [templates, setTemplates] = useState([])
-  const [musicOptions, setMusicOptions] = useState([])
   
   // Generated video
   const [generatedVideo, setGeneratedVideo] = useState(null)
-  const [videoStatus, setVideoStatus] = useState('')
 
   useEffect(() => {
     // For demo purposes, allow the page to work without authentication
@@ -36,7 +30,6 @@ const CreateVideo = ({ user }) => {
     
     fetchVoices()
     fetchTemplates()
-    fetchMusicOptions()
   }, [user])
 
   const fetchVoices = async () => {
@@ -67,18 +60,6 @@ const CreateVideo = ({ user }) => {
     setTemplates(mockTemplates)
   }
 
-  const fetchMusicOptions = async () => {
-    // Mock music options
-    const mockMusic = [
-      { id: 'upbeat', name: 'Upbeat', description: 'Energetic and positive' },
-      { id: 'calm', name: 'Calm', description: 'Relaxing and peaceful' },
-      { id: 'dramatic', name: 'Dramatic', description: 'Intense and powerful' },
-      { id: 'fun', name: 'Fun', description: 'Playful and cheerful' },
-      { id: 'none', name: 'No Music', description: 'Voice only' }
-    ]
-    setMusicOptions(mockMusic)
-  }
-
   const handleGenerate = async () => {
     if (!script.trim() || !selectedVoice || !selectedTemplate) {
       alert('Please fill in all required fields')
@@ -86,13 +67,12 @@ const CreateVideo = ({ user }) => {
     }
 
     setGenerating(true)
-    setVideoStatus('Generating your video...')
 
     try {
       // For demo purposes, skip database operations if no user
       if (user) {
         // Create video record in database
-        const { data: videoData, error } = await supabase
+        const { error } = await supabase
           .from(TABLES.VIDEOS)
           .insert({
             user_id: user.id,
@@ -118,14 +98,12 @@ const CreateVideo = ({ user }) => {
           url: 'https://example.com/sample-video.mp4', // Mock URL
           thumbnail: 'https://via.placeholder.com/400x225/1f2937/ffffff?text=Generated+Video'
         })
-        setVideoStatus('Video generated successfully!')
         setGenerating(false)
         setStep(4)
       }, 5000) // Simulate 5 second generation time
 
     } catch (error) {
       console.error('Error generating video:', error)
-      setVideoStatus('Error generating video. Please try again.')
       setGenerating(false)
     }
   }
@@ -465,7 +443,6 @@ const CreateVideo = ({ user }) => {
                     setSelectedTemplate('')
                     setBackgroundMusic('')
                     setGeneratedVideo(null)
-                    setVideoStatus('')
                   }}
                   className="text-yellow-500 hover:text-yellow-400 font-medium"
                 >
